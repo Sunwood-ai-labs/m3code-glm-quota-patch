@@ -10,22 +10,11 @@
 <p align="center">
   <a href="README.md"><img src="https://img.shields.io/badge/English-204453" alt="English"></a>
   <a href="README.ja.md"><img src="https://img.shields.io/badge/日本語-204453" alt="日本語"></a>
-  <a href="https://github.com/Sunwood-ai-labs/m3code-glm-quota-patch/tree/main/assets"><img src="https://img.shields.io/badge/Screenshots-216356" alt="Screenshots"></a>
 </p>
-
 
 **Usage → Limits** で、Z.ai の残量とリセットまでの時間を確認できます。Claude と同じメールアドレスでも、**Z.ai (GLM)** の枠を分けて表示します。
 
-## 📷 表示例
-
-架空のデータを使った Web 画面です。5時間枠は **残り72%** で、リセットまで **2時間15分**。Claude は **残り84%** のままです。
-
-**7d** は週間枠で、Z.ai の応答に含まれるときだけ表示します。画像の数値は例です。5時間枠とMCP月間枠だけが返る場合は、その2枠だけを表示します。[GLM Coding Planの概要](https://docs.z.ai/devpack/overview)と[ZCodeの利用状況ガイド](https://zcode.z.ai/en/docs/usage-stats)もご覧ください。
-
-![PC幅で表示したClaudeとGLMの3つの利用枠](assets/desktop.png)
-
-<p><img src="assets/mobile.png" width="390" alt="スマホ幅390ピクセルで表示した同じ利用枠"></p>
-
+5時間枠とMCP月間枠のうち、Z.aiから取得できた枠だけを表示します。
 
 ## 🧩 パッチを適用する
 
@@ -57,10 +46,9 @@ Claude Code のインスタンスIDを `claude_glm` にして有効にします�
 | 枠 | Z.ai の応答 | unit / number |
 | --- | --- | --- |
 | 5時間 | `TOKENS_LIMIT` または `CREDIT_LIMIT` | 3 / 5 |
-| 週間 | `TOKENS_LIMIT` または `CREDIT_LIMIT` | 6 / 1 |
 | MCP月間 | `TIME_LIMIT` | 5 / 1 |
 
-Z.ai が返した枠だけを表示します。**残り0%** は使い切った状態です。リセット時刻がなければ残り時間は空欄です。空の応答、同じ枠の重複、不正な使用率、過去または32日を超えるリセット時刻、通信エラーがあれば、GLMのバーを消して残量不明と表示します。インスタンスが存在しない場合や無効な場合はGLM欄が出ません。設定の警告が出たら、環境変数を確認して **Refresh limits** を押してください。
+Z.ai が返した枠だけを表示します。リセット時刻がなければ残り時間は空欄です。空の応答、同じ枠の重複、不正な使用率、過去または32日を超えるリセット時刻、通信エラーがあれば、GLMのバーを消して残量不明と表示します。インスタンスが存在しない場合や無効な場合はGLM欄が出ません。設定の警告が出たら、環境変数を確認して **Refresh limits** を押してください。
 
 ## ↩️ 元に戻す
 
@@ -73,14 +61,12 @@ python quota.py check m3code
 
 ## 🧪 手元で検証する
 
-変更のない検証専用の作業先と Node.js 24 を使います。テストはパッチ適用後に二重適用の拒否や架空の応答を検証し、最後に元へ戻します。
+変更のない検証専用の作業先と Node.js 24 を使います。テストはパッチ適用後に構文を検査し、二重適用と変更済みファイルの復元が拒否されることを確認して、最後に元へ戻します。
 
 ~~~sh
-python scripts/lint_readme_polish.py --repo . --require-demo
+python scripts/lint_readme_polish.py --repo .
 python tests/lifecycle.py m3code
 ~~~
-
-掲載画像は、パッチ適用後のWebコンポーネントを隔離したChromiumで幅1200・390ピクセルにして撮影しました。上流の更新ボタンをクリックすると、架空のRPC・HTTP応答を通じて5時間枠の残量が72%から46%に変わりました。実アカウントでの取得、デスクトップアプリ全体の起動、ネイティブ版の実機表示は未検証です。
 
 ## 📄 ライセンス
 

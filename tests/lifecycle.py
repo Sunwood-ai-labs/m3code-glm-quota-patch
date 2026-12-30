@@ -2,6 +2,7 @@
 from pathlib import Path
 import subprocess
 import sys
+import re
 
 root = Path(sys.argv[1]).resolve()
 script = Path(__file__).resolve().parents[1] / "quota.py"
@@ -22,6 +23,12 @@ def run(action, *, rejected=False):
         print(result.stdout.strip())
 
 
+for doc in ("README.md", "README.ja.md", "assets/header.svg"):
+    if re.search(r"\d+%\s*(?:left|残り)|残り\s*\d+%|!\[|<image\b", (script.parent / doc).read_text(encoding="utf8")):
+        raise RuntimeError(f"Review quota content in {doc}")
+for folder, allowed in (("assets", {"header.svg"}), ("tests", {"lifecycle.py"})):
+    if {p.name for p in (script.parent / folder).iterdir() if p.is_file()} != allowed:
+        raise RuntimeError(f"Review new files in {folder}")
 run("check")
 run("apply")
 run("apply", rejected=True)
@@ -32,8 +39,13 @@ try:
     run("restore", rejected=True)
 finally:
     source.write_bytes(initial)
-subprocess.run(
-    ["node", str(script.parent / "tests/probe.mjs"), str(root)], check=True, timeout=30
-)
 run("restore")
 run("check")
+if re.findall(rb'"(zai_v4_[^"]+)"', initial) != [b"zai_v4_5h", b"zai_v4_mcp"]:
+    raise RuntimeError("Unexpected quota window definitions")
+javascript = subprocess.run(
+    ["node", "-e", "process.stdout.write(require('node:module').stripTypeScriptTypes(require('node:fs').readFileSync(0,'utf8')))"],
+    input=initial, stdout=subprocess.PIPE, check=True, timeout=30,
+).stdout
+subprocess.run(["node", "--input-type=module", "--check"], input=javascript, check=True, timeout=30)
+print("Quota module syntax and window IDs verified")

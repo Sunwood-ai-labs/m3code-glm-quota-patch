@@ -10,22 +10,11 @@
 <p align="center">
   <a href="README.md"><img src="https://img.shields.io/badge/English-204453" alt="English"></a>
   <a href="README.ja.md"><img src="https://img.shields.io/badge/日本語-204453" alt="日本語"></a>
-  <a href="https://github.com/Sunwood-ai-labs/m3code-glm-quota-patch/tree/main/assets"><img src="https://img.shields.io/badge/Screenshots-216356" alt="Screenshots"></a>
 </p>
-
 
 Open **Usage → Limits** to see how much of your Z.ai allowance remains and when it resets. The patch adds a separate **Z.ai (GLM)** section next to Claude, even when both instances use the same email.
 
-## 📷 What the limits look like
-
-The web UI below uses fictional data. The 5-hour window has **72% left** and resets in **2h 15m**. Claude stays at **84%**.
-
-**7d** is the weekly allowance. It appears only when Z.ai returns it. The figures below are examples. A two-window response shows just 5h and monthly MCP. See the [GLM Coding Plan](https://docs.z.ai/devpack/overview) and [ZCode usage guide](https://zcode.z.ai/en/docs/usage-stats).
-
-![Desktop view of Claude and three independent GLM windows](assets/desktop.png)
-
-<p><img src="assets/mobile.png" width="390" alt="The same Limits screen at a web viewport of 390 pixels"></p>
-
+Only the 5-hour and monthly MCP windows are supported. If Z.ai reports just one, only that window appears.
 
 ## 🧩 Apply the patch
 
@@ -57,10 +46,9 @@ The server sends the token only to `https://api.z.ai/api/monitor/usage/quota/lim
 | Window | Z.ai response | Unit / number |
 | --- | --- | --- |
 | 5 hours | `TOKENS_LIMIT` or `CREDIT_LIMIT` | 3 / 5 |
-| Weekly | `TOKENS_LIMIT` or `CREDIT_LIMIT` | 6 / 1 |
 | Monthly MCP | `TIME_LIMIT` | 5 / 1 |
 
-Only reported windows appear. **0% left** means the allowance is exhausted. If a reset time is missing, the countdown stays blank. An empty result, duplicate window, invalid percentage, expired timestamp, reset more than 32 days away or failed request clears the GLM bars and shows an unknown-quota notice. If the instance is missing or disabled, no GLM section appears. For a configuration notice, check the instance settings and select **Refresh limits**.
+Only reported windows appear. If a reset time is missing, the countdown stays blank. An empty result, duplicate window, invalid percentage, expired timestamp, reset more than 32 days away or failed request clears the GLM bars and shows an unknown-quota notice. If the instance is missing or disabled, no GLM section appears. For a configuration notice, check the instance settings and select **Refresh limits**.
 
 ## ↩️ Restore
 
@@ -73,14 +61,12 @@ python quota.py check m3code
 
 ## 🧪 Verify locally
 
-Use a clean disposable checkout and Node.js 24. The lifecycle test applies the patch, tests rejection paths and synthetic responses, then reverses it.
+Use a clean disposable checkout and Node.js 24. The lifecycle test applies the patch, checks the quota module syntax and rejects duplicate application and unsafe restoration, then reverses it.
 
 ~~~sh
-python scripts/lint_readme_polish.py --repo . --require-demo
+python scripts/lint_readme_polish.py --repo .
 python tests/lifecycle.py m3code
 ~~~
-
-The screenshots show the patched web components in isolated Chromium at 1200 and 390 pixels. Clicking the upstream refresh control in the test harness changed the 5-hour balance from 72% to 46% through a simulated RPC and HTTP response. Live Z.ai accounts, a complete desktop launch and native mobile rendering were outside this test.
 
 ## 📄 License
 

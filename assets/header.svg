@@ -1,16 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-labelledby="title desc">
-  <title id="title">GLM quota for M3 Code</title>
-  <desc id="desc">Three separate tracks for five-hour, weekly and monthly usage limits.</desc>
-  <rect width="1200" height="300" rx="26" fill="#10242b"/>
-  <g font-family="Segoe UI, Arial, sans-serif">
-    <text x="64" y="79" font-size="23" letter-spacing="4" font-weight="600" fill="#8ee4ca">M3 CODE  /  USAGE</text>
-    <text x="60" y="171" font-size="78" font-weight="700" fill="#f5fbf9">GLM quota</text>
-    <text x="65" y="236" font-size="29" fill="#c0d4d7">Z.ai  ·  5h  /  7d  /  MCP</text>
-  </g>
-  <g fill="none" stroke-width="24" stroke-linecap="round">
-    <path d="M695 84H1120 M695 150H1120 M695 216H1120" stroke="#29434b"/>
-    <path d="M695 84H1001" stroke="#8ee4ca"/>
-    <path d="M695 150H954" stroke="#99c7ff"/>
-    <path d="M695 216H1069" stroke="#f5bc82"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="240" viewBox="0 0 1200 240" role="img" aria-labelledby="title">
+  <title id="title">M3 Code · GLM quota for Z.ai</title>
+  <rect width="1200" height="240" rx="24" fill="#102c35"/>
+  <path d="M66 52h14v136H66z" fill="#69e0bb"/>
+  <g font-family="Arial, sans-serif">
+    <text x="118" y="100" font-size="40" fill="#90e7cd">M3 Code / Z.ai</text>
+    <text x="114" y="184" font-size="76" font-weight="700" fill="#ffffff">GLM quota</text>
   </g>
 </svg>

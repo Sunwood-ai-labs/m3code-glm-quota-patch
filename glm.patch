@@ -70,10 +70,10 @@ index a03c72c7de458e1bd12f2be39eed3713cebcd6c1..77909cb56c97b4fcced0784d11495a89
          resolveMaintenance().pipe(
 diff --git a/apps/server/src/provider/Drivers/zaiQuota.ts b/apps/server/src/provider/Drivers/zaiQuota.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..8cf7e155553a95ddbd5519cd73f69946784c71d4
+index 0000000000000000000000000000000000000000..68d18da4b64d6c873b68e56f07d51cd38302ec42
 --- /dev/null
 +++ b/apps/server/src/provider/Drivers/zaiQuota.ts
-@@ -0,0 +1,92 @@
+@@ -0,0 +1,91 @@
 +import type { ServerProviderUsageLimits, ServerProviderUsageWindow } from "@t3tools/contracts";
 +
 +const endpoint = "https://api.z.ai/api/monitor/usage/quota/limit";
@@ -85,7 +85,6 @@ index 0000000000000000000000000000000000000000..8cf7e155553a95ddbd5519cd73f69946
 +const plans = ["TOKENS_LIMIT", "CREDIT_LIMIT"];
 +const periods = [
 +  [plans, 3, 5, "zai_v4_5h", "session", "Z.ai · 5h", 300],
-+  [plans, 6, 1, "zai_v4_week", "weekly", "Z.ai · 7d", 10080],
 +  [["TIME_LIMIT"], 5, 1, "zai_v4_mcp", "monthly", "Z.ai · MCP monthly", null],
 +] as const;
 +
@@ -240,7 +239,7 @@ index 2762930b5e1e9f8ae6311bd3c7ef61173b39dba8..6dfa965db9bbd118d0c737eea2fb44af
          const complete = update.complete && update.windows.length > 0;
          const usageLimits = complete
 diff --git a/packages/shared/src/usageLimits.ts b/packages/shared/src/usageLimits.ts
-index a2f0b43405946c0a93e38b3c0c71dfd6decc73b8..a21762223ce570405322f9218fd4b2cf682bf670 100644
+index a2f0b43405946c0a93e38b3c0c71dfd6decc73b8..742fbfcb6ab9b65cd5058a7b849b31582661fd80 100644
 --- a/packages/shared/src/usageLimits.ts
 +++ b/packages/shared/src/usageLimits.ts
 @@ -276,7 +276,9 @@ const nativeRowKey = (
@@ -254,7 +253,31 @@ index a2f0b43405946c0a93e38b3c0c71dfd6decc73b8..a21762223ce570405322f9218fd4b2cf
  
  const hubRowKey = (
    resolveKey: ReturnType<typeof accountKeyResolver>,
-@@ -529,6 +531,8 @@ export interface LimitPoolWindow {
+@@ -417,6 +419,14 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
+     const label = presentation.entry.target.label;
+     for (const provider of providersWithLimits(presentation.serverConfig?.providers ?? [])) {
+       if (!provider.usageLimits || limitsNotice(provider.usageLimits) !== null) continue;
++      const limits = provider.usageLimits;
++      const isGlm = provider.driver === "claudeAgent" && provider.instanceId === "claude_glm";
++      const windows = isGlm
++        ? limits.windows.filter((window) =>
++            (window.id === "zai_v4_5h" && window.kind === "session") ||
++            (window.id === "zai_v4_mcp" && window.kind === "monthly"))
++        : limits.windows;
++      if (!windows.length) continue;
+       merge(nativeRowKey(resolveKey, environmentId, provider), {
+         key: `${environmentId}:${provider.instanceId}`,
+         driver: provider.driver,
+@@ -427,7 +437,7 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
+         environments: [{ environmentId, label }],
+         sourceLabel: null,
+         redeem: { environmentId, input: { instanceId: provider.instanceId } },
+-        limits: provider.usageLimits,
++        limits: isGlm ? { ...limits, windows } : limits,
+       });
+     }
+   }
+@@ -529,6 +539,8 @@ export interface LimitPoolWindow {
  
  export interface LimitPool {
    readonly driver: ServerProvider["driver"];
@@ -263,14 +286,14 @@ index a2f0b43405946c0a93e38b3c0c71dfd6decc73b8..a21762223ce570405322f9218fd4b2cf
    readonly accounts: readonly LimitAccount[];
    readonly windows: readonly LimitPoolWindow[];
  }
-@@ -580,17 +584,36 @@ const WINDOW_KIND_ORDER: Record<ServerProviderUsageWindow["kind"], number> = {
+@@ -580,17 +592,36 @@ const WINDOW_KIND_ORDER: Record<ServerProviderUsageWindow["kind"], number> = {
    other: 3,
  };
  
 +/** A Claude instance pointed at Z.ai reports only `zai_` windows: a separate subscription. */
 +function billingProvider(account: LimitAccount): "zai" | undefined {
 +  const { windows } = account.limits;
-+  return windows.length > 0 && windows.every((window) => window.id.startsWith("zai_"))
++  return windows.length > 0 && windows.every((window) => window.id === "zai_v4_5h" || window.id === "zai_v4_mcp")
 +    ? "zai"
 +    : undefined;
 +}
@@ -305,7 +328,7 @@ index a2f0b43405946c0a93e38b3c0c71dfd6decc73b8..a21762223ce570405322f9218fd4b2cf
      const orderWindow = members
        .flatMap((account) => account.limits.windows)
        .sort((left, right) => WINDOW_KIND_ORDER[left.kind] - WINDOW_KIND_ORDER[right.kind])[0];
-@@ -609,7 +632,12 @@ export function collectLimitPools(
+@@ -609,7 +640,12 @@ export function collectLimitPools(
          accountSortName(left).localeCompare(accountSortName(right)) ||
          left.key.localeCompare(right.key),
      );
