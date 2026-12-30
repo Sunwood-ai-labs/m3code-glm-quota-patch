@@ -1,0 +1,321 @@
+diff --git a/apps/mobile/src/features/usage/UsageLimitsPooled.tsx b/apps/mobile/src/features/usage/UsageLimitsPooled.tsx
+index 72f74607b3c350c5875699dee911ae295d584087..a41b884bdbd64360748c418ddf099d0e2201397f 100644
+--- a/apps/mobile/src/features/usage/UsageLimitsPooled.tsx
++++ b/apps/mobile/src/features/usage/UsageLimitsPooled.tsx
+@@ -527,12 +527,14 @@ export function UsageLimitsSection({
+       {pools.map((pool) => {
+         const windows = displayLimitWindows(pool);
+         return (
+-          <Fragment key={pool.driver}>
++          <Fragment key={`${pool.driver}:${pool.billing ?? ""}`}>
+             <View className="gap-3">
+               <View className="flex-row items-center gap-2 px-1">
+                 <ProviderIcon provider={pool.driver} size={18} />
+                 <Text className="text-base font-t3-medium text-foreground">
+-                  {providerClients.get(pool.driver)?.label ?? pool.driver}
++                  {pool.billing === "zai"
++                    ? "Z.ai (GLM)"
++                    : (providerClients.get(pool.driver)?.label ?? pool.driver)}
+                 </Text>
+               </View>
+               {windows.map((window) => {
+@@ -631,7 +633,7 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
+   const accounts = collectLimitAccounts(selected);
+   const account = accounts.find((candidate) => candidate.key === accountKey);
+   const pool = collectLimitPools(accounts, now)
+-    .find((candidate) => candidate.driver === account?.driver)
++    .find((candidate) => candidate.accounts.some((member) => member.key === accountKey))
+     ?.windows.find((candidate) => candidate.id === windowId && candidate.kind === windowKind);
+   const window = pool?.members.find((member) => member.account.key === accountKey)?.window;
+   const evenPace = window ? paceRemainingPercent(window, now) : null;
+diff --git a/apps/server/src/provider/Drivers/ClaudeDriver.ts b/apps/server/src/provider/Drivers/ClaudeDriver.ts
+index a03c72c7de458e1bd12f2be39eed3713cebcd6c1..77909cb56c97b4fcced0784d11495a89d1d89356 100644
+--- a/apps/server/src/provider/Drivers/ClaudeDriver.ts
++++ b/apps/server/src/provider/Drivers/ClaudeDriver.ts
+@@ -1,3 +1,5 @@
++import { readClaudeSettingsEnv } from "./ClaudeSkills.ts";
++import { quotaZaiV4 } from "./zaiQuota.ts";
+ import { ClaudeSettings, ProviderDriverKind } from "@t3tools/contracts";
+ import * as Cache from "effect/Cache";
+ import type * as Cause from "effect/Cause";
+@@ -298,6 +300,21 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
+               : Effect.void,
+           ),
+           Effect.map(stampIdentity),
++          Effect.flatMap((provider) =>
++            instanceId !== "claude_glm" ? Effect.succeed(provider) :
++              readClaudeSettingsEnv(effectiveConfig, stateDir, processEnv).pipe(
++                Effect.flatMap((settings) => Effect.promise(async () => ({
++                  ...provider,
++                  usageLimits: await quotaZaiV4({
++                    instanceId,
++                    enabled: enabled && provider.status === "ready" &&
++                      provider.auth.status === "authenticated" &&
++                      provider.auth.endpoint === "https://api.z.ai",
++                    environment,
++                  }, processEnv, settings),
++                }))),
++              ),
++          ),
+         ),
+       ),
+       // Disabled, failed version checks and interruption never reach the probe.
+@@ -319,6 +336,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
+           Effect.map(stampIdentity),
+         ),
+       checkProvider,
++      probeOnlyUsage: instanceId === "claude_glm",
+       invalidateUsageCache: Cache.invalidateAll(capabilitiesProbeCache),
+       enrichSnapshot: ({ settings, snapshot, publishSnapshot }) =>
+         resolveMaintenance().pipe(
+diff --git a/apps/server/src/provider/Drivers/zaiQuota.ts b/apps/server/src/provider/Drivers/zaiQuota.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..8cf7e155553a95ddbd5519cd73f69946784c71d4
+--- /dev/null
++++ b/apps/server/src/provider/Drivers/zaiQuota.ts
+@@ -0,0 +1,92 @@
++import type { ServerProviderUsageLimits, ServerProviderUsageWindow } from "@t3tools/contracts";
++
++const endpoint = "https://api.z.ai/api/monitor/usage/quota/limit";
++const base = "https://api.z.ai/api/anthropic";
++function isRecord(value: unknown): value is Record<string, unknown> {
++  return typeof value === "object" && value !== null && !Array.isArray(value);
++}
++
++const plans = ["TOKENS_LIMIT", "CREDIT_LIMIT"];
++const periods = [
++  [plans, 3, 5, "zai_v4_5h", "session", "Z.ai · 5h", 300],
++  [plans, 6, 1, "zai_v4_week", "weekly", "Z.ai · 7d", 10080],
++  [["TIME_LIMIT"], 5, 1, "zai_v4_mcp", "monthly", "Z.ai · MCP monthly", null],
++] as const;
++
++type Field = { readonly name: string; readonly value: string };
++type Scope = {
++  readonly instanceId: string;
++  readonly enabled: boolean;
++  readonly environment: readonly Field[];
++};
++
++export async function quotaZaiV4(
++  scope: Scope,
++  env: NodeJS.ProcessEnv,
++  settings: { readonly ANTHROPIC_BASE_URL?: string | undefined },
++  request = globalThis.fetch,
++  clock = Date.now,
++): Promise<ServerProviderUsageLimits> {
++  const fail = (reason: "unsupported" | "probeFailed"): ServerProviderUsageLimits => ({
++    checkedAt: new Date(clock()).toISOString(),
++    windows: [],
++    unavailable: {
++      reason,
++      message: reason === "unsupported"
++        ? "Z.ai quota is not configured for this instance."
++        : "Z.ai quota is unknown. Refresh to try again.",
++    },
++  });
++  try {
++    if (scope.instanceId !== "claude_glm" || !scope.enabled) return fail("unsupported");
++    const token = env.ANTHROPIC_AUTH_TOKEN;
++    if (!token || !/^\S+$/.test(token) ||
++        ![base, base + "/"].includes(env.ANTHROPIC_BASE_URL ?? "")) return fail("unsupported");
++    for (const name of ["ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN"]) {
++      const fields = scope.environment.filter((field) => field.name.toUpperCase() === name);
++      if (fields.length !== 1 || fields[0]?.name !== name || fields[0].value !== env[name])
++        return fail("unsupported");
++      if (Object.entries(settings).some(([key, value]) =>
++        key.toUpperCase() === name && value !== env[name])) return fail("unsupported");
++    }
++    const conflict = /^(ANTHROPIC_API_KEY|CLAUDE_CODE_OAUTH_TOKEN|CLAUDE_CODE_USE_BEDROCK|CLAUDE_CODE_USE_VERTEX|CLAUDE_CODE_USE_FOUNDRY)$/i;
++    if ([env, settings].some((source) =>
++      Object.entries(source).some(([key, value]) => conflict.test(key) && value)))
++      return fail("unsupported");
++    const response = await request(endpoint, {
++      method: "GET", redirect: "error", credentials: "omit", cache: "no-store",
++      signal: AbortSignal.timeout(4500),
++      headers: { Authorization: token, "Accept-Language": "en-US,en", "Content-Type": "application/json" },
++    });
++    if (response.status !== 200 || response.redirected || response.url !== endpoint ||
++        response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json")
++      return fail("probeFailed");
++    const payload = await response.json();
++    if (!isRecord(payload) || !isRecord(payload.data) || payload.success === false ||
++        ("code" in payload && ![0, 200, "0", "200"].some((code) => code === payload.code)))
++      return fail("probeFailed");
++    const limits = payload.data.limits;
++    if (!Array.isArray(limits)) return fail("probeFailed");
++    const now = clock();
++    const windows: ServerProviderUsageWindow[] = [];
++    for (const [types, unit, count, id, kind, label, minutes] of periods) {
++      const matches = limits.filter((row) => types.some((type) => type === row?.type)
++        && row.unit === unit && row.number === count);
++      if (!matches.length) continue;
++      if (matches.length !== 1) return fail("probeFailed");
++      const { percentage, nextResetTime } = matches[0];
++      if (!Number.isFinite(percentage) || percentage < 0 || percentage > 100)
++        return fail("probeFailed");
++      if (nextResetTime != null && (!Number.isSafeInteger(nextResetTime) ||
++          nextResetTime <= now || nextResetTime > now + 32 * 86400000)) return fail("probeFailed");
++      windows.push({
++        id, kind, label, usedPercent: percentage,
++        ...(nextResetTime != null ? { resetsAt: new Date(nextResetTime).toISOString() } : {}),
++        ...(minutes ? { windowDurationMins: minutes } : {}),
++      });
++    }
++    return windows.length ? { checkedAt: new Date(now).toISOString(), windows } : fail("probeFailed");
++  } catch {
++    return fail("probeFailed");
++  }
++}
+diff --git a/apps/web/src/components/usage/UsageLimitsPooled.tsx b/apps/web/src/components/usage/UsageLimitsPooled.tsx
+index bb7cc8cf1f1148faf85365e8e24b1f31757915cb..97b2857a93797a6461a8c3166a81d066d3b4bb19 100644
+--- a/apps/web/src/components/usage/UsageLimitsPooled.tsx
++++ b/apps/web/src/components/usage/UsageLimitsPooled.tsx
+@@ -12,6 +12,7 @@ import {
+   remainingPercent,
+   type ResetCreditChoice,
+ } from "@t3tools/shared/usageLimits";
++import { ProviderDriverKind } from "@t3tools/contracts";
+ import { T, useGT, useMessages } from "gt-react";
+ import type { Popover as PopoverPrimitive } from "@base-ui/react/popover";
+ import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
+@@ -638,15 +639,19 @@ function PoolWindowCard({
+ }
+ 
+ function PoolSection({ pool, now }: { readonly pool: LimitPool; readonly now: number }) {
+-  const color = barColor(pool.driver);
+-  const label = providerClients.get(pool.driver)?.label ?? String(pool.driver);
++  const brand = pool.billing ? ProviderDriverKind.make(pool.billing) : pool.driver;
++  const color = barColor(brand);
++  const label =
++    pool.billing === "zai"
++      ? "Z.ai (GLM)"
++      : (providerClients.get(pool.driver)?.label ?? String(pool.driver));
+   const windows = displayLimitWindows(pool);
+   const m = useMessages();
+   return (
+     <section className="flex flex-col gap-3">
+       <h2 className="flex items-center gap-2 text-sm font-medium text-foreground">
+         <ProviderInstanceIcon
+-          driverKind={pool.driver}
++          driverKind={brand}
+           displayName={label}
+           indicatorBackground="var(--background)"
+           className="size-5"
+@@ -699,7 +704,7 @@ export function UsageLimitsPooled({
+       ) : null}
+       <SegmentPopoverContext value={segmentPopover}>
+         {pools.map((pool) => (
+-          <Fragment key={pool.driver}>
++          <Fragment key={`${pool.driver}:${pool.billing ?? ""}`}>
+             <PoolSection pool={pool} now={now} />
+           </Fragment>
+         ))}
+diff --git a/packages/provider-core/src/server/managedProvider.ts b/packages/provider-core/src/server/managedProvider.ts
+index 2762930b5e1e9f8ae6311bd3c7ef61173b39dba8..6dfa965db9bbd118d0c737eea2fb44af6139aef9 100644
+--- a/packages/provider-core/src/server/managedProvider.ts
++++ b/packages/provider-core/src/server/managedProvider.ts
+@@ -63,6 +63,7 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
+   readonly initialSnapshot: (settings: Settings) => Effect.Effect<ServerProvider>;
+   readonly checkProvider: Effect.Effect<ServerProvider, ServerSettingsError>;
+   readonly checkUsageLimits?: Effect.Effect<ServerProvider["usageLimits"]>;
++  readonly probeOnlyUsage?: boolean;
+   readonly invalidateUsageCache?: Effect.Effect<void>;
+   readonly enrichSnapshot?: (input: {
+     readonly settings: Settings;
+@@ -216,7 +217,7 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
+           differs(probedSnapshot.auth.email?.toLowerCase(), previous.email?.toLowerCase()) ||
+           (probedSnapshot.auth.workspaceId !== undefined &&
+             probedSnapshot.auth.workspaceId !== previous.workspaceId);
+-        const usageLimits = switchedAccount
++        const usageLimits = switchedAccount || input.probeOnlyUsage
+           ? probedSnapshot.usageLimits
+           : probedSnapshot.usageLimits === undefined &&
+               state.snapshot.usageLimits !== usageBeforeProbe
+@@ -261,6 +262,7 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
+   // Providers call this on every token-usage tick, usually without changing the snapshot.
+   const applyUsageLimits: ManagedServerProvider["applyUsageLimits"] = Effect.fnUntraced(
+     function* (update) {
++      if (input.probeOnlyUsage) return;
+       const snapshotToPublish = yield* Ref.modify(snapshotStateRef, (state) => {
+         const complete = update.complete && update.windows.length > 0;
+         const usageLimits = complete
+diff --git a/packages/shared/src/usageLimits.ts b/packages/shared/src/usageLimits.ts
+index a2f0b43405946c0a93e38b3c0c71dfd6decc73b8..a21762223ce570405322f9218fd4b2cf682bf670 100644
+--- a/packages/shared/src/usageLimits.ts
++++ b/packages/shared/src/usageLimits.ts
+@@ -276,7 +276,9 @@ const nativeRowKey = (
+   resolveKey: ReturnType<typeof accountKeyResolver>,
+   environmentId: EnvironmentId,
+   provider: ServerProvider,
+-) => resolveKey(nativeReport(provider)) ?? `${environmentId}:${provider.instanceId}`;
++) => provider.instanceId === "claude_glm" && provider.driver === "claudeAgent"
++  ? `zai:${environmentId}:${provider.instanceId}`
++  : resolveKey(nativeReport(provider)) ?? `${environmentId}:${provider.instanceId}`;
+ 
+ const hubRowKey = (
+   resolveKey: ReturnType<typeof accountKeyResolver>,
+@@ -529,6 +531,8 @@ export interface LimitPoolWindow {
+ 
+ export interface LimitPool {
+   readonly driver: ServerProvider["driver"];
++  /** Set when the windows are billed by someone other than the driver's own vendor. */
++  readonly billing?: "zai";
+   readonly accounts: readonly LimitAccount[];
+   readonly windows: readonly LimitPoolWindow[];
+ }
+@@ -580,17 +584,36 @@ const WINDOW_KIND_ORDER: Record<ServerProviderUsageWindow["kind"], number> = {
+   other: 3,
+ };
+ 
++/** A Claude instance pointed at Z.ai reports only `zai_` windows: a separate subscription. */
++function billingProvider(account: LimitAccount): "zai" | undefined {
++  const { windows } = account.limits;
++  return windows.length > 0 && windows.every((window) => window.id.startsWith("zai_"))
++    ? "zai"
++    : undefined;
++}
++
+ export function collectLimitPools(
+   accounts: readonly LimitAccount[],
+   now: number,
+ ): readonly LimitPool[] {
+-  const byDriver = new Map<ServerProvider["driver"], LimitAccount[]>();
++  const groups = new Map<
++    string,
++    { driver: ServerProvider["driver"]; billing: "zai" | undefined; members: LimitAccount[] }
++  >();
+   for (const account of accounts) {
+-    const list = byDriver.get(account.driver);
+-    if (list) list.push(account);
+-    else byDriver.set(account.driver, [account]);
++    const billing = billingProvider(account);
++    const key = `${account.driver}:${billing ?? ""}`;
++    const group = groups.get(key);
++    if (group) group.members.push(account);
++    else groups.set(key, { driver: account.driver, billing, members: [account] });
+   }
+-  return [...byDriver].map(([driver, members]) => {
++  const drivers = [...new Set(accounts.map((account) => account.driver))];
++  const ordered = [...groups.values()].sort(
++    (left, right) =>
++      drivers.indexOf(left.driver) - drivers.indexOf(right.driver) ||
++      Number(left.billing !== undefined) - Number(right.billing !== undefined),
++  );
++  return ordered.map(({ driver, billing, members }) => {
+     const orderWindow = members
+       .flatMap((account) => account.limits.windows)
+       .sort((left, right) => WINDOW_KIND_ORDER[left.kind] - WINDOW_KIND_ORDER[right.kind])[0];
+@@ -609,7 +632,12 @@ export function collectLimitPools(
+         accountSortName(left).localeCompare(accountSortName(right)) ||
+         left.key.localeCompare(right.key),
+     );
+-    return { driver, accounts: sorted, windows: poolWindows(sorted, now) };
++    return {
++      driver,
++      ...(billing ? { billing } : {}),
++      accounts: sorted,
++      windows: poolWindows(sorted, now),
++    };
+   });
+ }
+ 

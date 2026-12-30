@@ -1,0 +1,22 @@
+{
+  "readmes": [
+    "README.md",
+    "README.ja.md"
+  ],
+  "header": "assets/header.svg",
+  "badges": [
+    {
+      "image": "https://github.com/Sunwood-ai-labs/m3code-glm-quota-patch/actions/workflows/ci.yml/badge.svg?branch=main",
+      "link": "https://github.com/Sunwood-ai-labs/m3code-glm-quota-patch/actions/workflows/ci.yml"
+    },
+    {
+      "image": "https://img.shields.io/badge/M3_Code-b04a1049-185c57",
+      "link": "https://github.com/MiaAI-Lab/m3code/tree/b04a1049af3a1d33ac37f7da6d01d90894575278"
+    }
+  ],
+  "demo": {
+    "url": "https://github.com/Sunwood-ai-labs/m3code-glm-quota-patch/tree/main/assets",
+    "desktop": "assets/desktop.png",
+    "mobile": "assets/mobile.png"
+  }
+}
