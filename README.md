@@ -19,7 +19,7 @@ Only the 5-hour and monthly MCP windows are supported. If Z.ai reports just one,
 
 ## 📷 GLM in the running M3 Code web app
 
-These captures show the GLM section after **Refresh limits** in a running M3 Code web app, first at desktop width and then at phone width. This installation includes other UI changes, so the patch alone may look different.
+These captures show the GLM section after **Refresh limits** in a running M3 Code web app, first at desktop width and then at phone width. The custom wallpaper and other local UI changes are not included in this patch. These screenshots show the existing installation, not a fresh installation of the patch.
 
 <p align="center"><img src="assets/glm-desktop.png" width="976" alt="Five-hour GLM and monthly MCP quotas (PC)"></p>
 

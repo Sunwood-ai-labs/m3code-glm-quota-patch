@@ -19,7 +19,7 @@
 
 ## 📷 現用のM3 Codeでの表示
 
-現用のWeb版で **Refresh limits** を押した後のGLM欄です。上はPC幅、下はスマホ幅です。現用版には別の画面変更も入っているため、このパッチだけを適用した場合とは見た目が異なります。
+現用のWeb版で **Refresh limits** を押した後のGLM欄です。上はPC幅、下はスマホ幅です。個別に設定した壁紙や現用版のほかの画面変更は、配布パッチに含まれません。撮影元は普段使っている環境です。
 
 <p align="center"><img src="assets/glm-desktop.png" width="976" alt="GLMの5時間枠とMCP月間枠 (PC)"></p>
 
