@@ -10,11 +10,20 @@
 <p align="center">
   <a href="README.md"><img src="https://img.shields.io/badge/English-204453" alt="English"></a>
   <a href="README.ja.md"><img src="https://img.shields.io/badge/日本語-204453" alt="日本語"></a>
+  <a href="https://github.com/Sunwood-ai-labs/m3code-glm-quota-patch/tree/main/assets"><img src="https://img.shields.io/badge/Screenshots-216356" alt="Screenshots"></a>
 </p>
 
 Open **Usage → Limits** to see how much of your Z.ai allowance remains and when it resets. The patch adds a separate **Z.ai (GLM)** section next to Claude, even when both instances use the same email.
 
 Only the 5-hour and monthly MCP windows are supported. If Z.ai reports just one, only that window appears.
+
+## 📷 GLM in the running M3 Code web app
+
+These captures show the GLM section after **Refresh limits** in a running M3 Code web app, first at desktop width and then at phone width. This installation includes other UI changes, so the patch alone may look different.
+
+<p align="center"><img src="assets/glm-desktop.png" width="976" alt="Five-hour GLM and monthly MCP quotas (PC)"></p>
+
+<p align="center"><img src="assets/glm-mobile.png" width="350" alt="Five-hour GLM and monthly MCP quotas (Mobile)"></p>
 
 ## 🧩 Apply the patch
 

@@ -10,11 +10,20 @@
 <p align="center">
   <a href="README.md"><img src="https://img.shields.io/badge/English-204453" alt="English"></a>
   <a href="README.ja.md"><img src="https://img.shields.io/badge/日本語-204453" alt="日本語"></a>
+  <a href="https://github.com/Sunwood-ai-labs/m3code-glm-quota-patch/tree/main/assets"><img src="https://img.shields.io/badge/Screenshots-216356" alt="Screenshots"></a>
 </p>
 
 **Usage → Limits** で、Z.ai の残量とリセットまでの時間を確認できます。Claude と同じメールアドレスでも、**Z.ai (GLM)** の枠を分けて表示します。
 
 5時間枠とMCP月間枠のうち、Z.aiから取得できた枠だけを表示します。
+
+## 📷 現用のM3 Codeでの表示
+
+現用のWeb版で **Refresh limits** を押した後のGLM欄です。上はPC幅、下はスマホ幅です。現用版には別の画面変更も入っているため、このパッチだけを適用した場合とは見た目が異なります。
+
+<p align="center"><img src="assets/glm-desktop.png" width="976" alt="GLMの5時間枠とMCP月間枠 (PC)"></p>
+
+<p align="center"><img src="assets/glm-mobile.png" width="350" alt="GLMの5時間枠とMCP月間枠 (Mobile)"></p>
 
 ## 🧩 パッチを適用する
 
