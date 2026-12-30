@@ -20,6 +20,8 @@
 
 架空のデータを使った Web 画面です。5時間枠は **残り72%** で、リセットまで **2時間15分**。Claude は **残り84%** のままです。
 
+**7d** は週間枠で、Z.ai の応答に含まれるときだけ表示します。画像の数値は例です。5時間枠とMCP月間枠だけが返る場合は、その2枠だけを表示します。[GLM Coding Planの概要](https://docs.z.ai/devpack/overview)と[ZCodeの利用状況ガイド](https://zcode.z.ai/en/docs/usage-stats)もご覧ください。
+
 ![PC幅で表示したClaudeとGLMの3つの利用枠](assets/desktop.png)
 
 <p><img src="assets/mobile.png" width="390" alt="スマホ幅390ピクセルで表示した同じ利用枠"></p>

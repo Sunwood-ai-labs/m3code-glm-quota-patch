@@ -20,7 +20,9 @@ Open **Usage → Limits** to see how much of your Z.ai allowance remains and whe
 
 The web UI below uses fictional data. The 5-hour window has **72% left** and resets in **2h 15m**. Claude stays at **84%**.
 
-"'![Desktop view of Claude and three independent GLM windows](assets/desktop.png)
+**7d** is the weekly allowance. It appears only when Z.ai returns it. The figures below are examples. A two-window response shows just 5h and monthly MCP. See the [GLM Coding Plan](https://docs.z.ai/devpack/overview) and [ZCode usage guide](https://zcode.z.ai/en/docs/usage-stats).
+
+![Desktop view of Claude and three independent GLM windows](assets/desktop.png)
 
 <p><img src="assets/mobile.png" width="390" alt="The same Limits screen at a web viewport of 390 pixels"></p>
 
